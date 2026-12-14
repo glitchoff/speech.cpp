@@ -199,17 +199,18 @@ jobs:
           cmake -S ggml -B ggml-tests @options
           cmake --build ggml-tests --config Release -j 4 --target test-backend-ops
       # CI has no GPU, so a change to the computation is checked on a Windows machine with one (skills/windows-check).
-      # The checks are kept only from a run started by hand with checks, beside speech.dll and ggml's DLLs.
+      # The checks are staged beside speech.dll and ggml's DLLs in one folder so every executable finds its DLLs when
+      # downloaded, and kept only from a run started by hand with checks.
+      - name: Stage the checks
+        if: github.event_name == 'workflow_dispatch' && inputs.checks
+        run: |
+          New-Item -ItemType Directory checks-package
+          Copy-Item build/Release/*-check.exe, build/Release/*-timing.exe, build/Release/speech.dll, ggml-install/bin/ggml*.dll, ggml-tests/bin/Release/test-backend-ops.exe checks-package/
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && inputs.checks
         with:
           name: speech-checks-windows-x64-vulkan
-          path: |
-            build/Release/*-check.exe
-            build/Release/*-timing.exe
-            build/Release/speech.dll
-            ggml-install/bin/ggml*.dll
-            ggml-tests/bin/Release/test-backend-ops.exe
+          path: checks-package/
           retention-days: 7
 
   # Linux x64 twice: with Vulkan, for a GPU of any vendor, and for the CPU alone, which needs no Vulkan loader
