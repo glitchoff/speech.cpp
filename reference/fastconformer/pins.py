@@ -1,8 +1,7 @@
 """The pinned checkpoints every script in this folder runs, and the version of NeMo their environment pins.
 
 A checkpoint runs in the environment its pin names: pyproject.toml's here, or haas/pyproject.toml's for Haas, whose
-prediction network needs Haas-ASR, flash-linear-attention and a CUDA GPU (`uv run --project haas python dump.py ...` on
-Linux).
+model classes and Kimi Delta Attention are Haas-ASR's (`uv run --project haas python dump.py ...`).
 """
 
 import hashlib
@@ -67,6 +66,14 @@ MODELS = {
         "sha256": "c03ff845976a8eb31f5ee6a653dd5f2cf471d4f416730b59c2c2d249820b337d",
         "environment": "haas",
     },
+    "Haas-ja-v1.5": {
+        "repository": "third-intelligence/Haas-ja-v1.5",
+        "revision": "faed245a74b5757815076e6b4b9d4314f400b69a",
+        "file": "Haas-ja-v1.5.nemo",
+        "size": 1285447680,
+        "sha256": "1c1f202b7d832883c6e12e4866ef90cf3d4c1e30a46ce4f0a4616b5b7c81289d",
+        "environment": "haas",
+    },
     "KLab-ASR-v1.0": {
         "repository": "TUT-SLP-lab/KLab-ASR-v1.0",
         "revision": "558b8782878e52f3405bbf4347846ad752acf875",
@@ -114,41 +121,18 @@ def checkpoint(pin):
     return path
 
 
-def prediction_on_gpu(model):
-    """Moves the prediction network of a Haas model on the CPU to the CUDA GPU, where it computes in float32 without
-    TF32, its inputs going there and its outputs and state coming back to the CPU.
-
-    fla's KimiDeltaAttention, which each of its layers is, decodes with Triton kernels alone: ShortConvolution's
-    causal_conv1d_update, fused_recurrent_kda and FusedRMSNormGated. The rest of the model stays on the CPU, as every
-    other checkpoint here runs, and the decoding with it, on CPU tensors.
-    """
-    if not torch.cuda.is_available():
-        raise SystemExit("Haas's prediction network runs flash-linear-attention's Triton kernels, which need a CUDA GPU")
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
-    network = model.decoder.prediction["dec_rnn"]
-    network.cuda()
-    forward = network.forward
-
-    def on_gpu(y, state=None):
-        g, state = forward(y.cuda(), None if state is None else tuple(s.cuda() for s in state))
-        return g.cpu(), tuple(s.cpu() for s in state)
-
-    network.forward = on_gpu
-
-
 def restore(pin):
-    """The official model of a pinned checkpoint, on the CPU in float32 and in evaluation, but for Haas's prediction
-    network, which prediction_on_gpu() puts on the GPU."""
+    """The official model of a pinned checkpoint, on the CPU in float32 and in evaluation.
+
+    Haas loads through Haas-ASR's load_model() with its PyTorch Kimi Delta Attention, the layer the package runs on a
+    CPU, which computes the recurrence step by step in float32 as fla's fused_recurrent_kda() does on a CUDA GPU.
+    """
     if pin.get("environment") != ENVIRONMENT:
         where = "the environment of haas/ (uv run --project haas)" if pin.get("environment") else "this folder's environment"
         raise SystemExit(f"{pin['repository']} runs in {where}")
     torch.set_grad_enabled(False)
     if ENVIRONMENT == "haas":
-        # Adds haas_asr to the packages whose classes NeMo builds from a configuration: the checkpoint's decoder is
-        # haas_asr.prednet.KDATransducerDecoder.
-        import haas_asr  # noqa: F401
-    model = ASRModel.restore_from(checkpoint(pin), map_location="cpu").float().eval()
-    if ENVIRONMENT == "haas":
-        prediction_on_gpu(model)
-    return model
+        import haas_asr
+
+        return haas_asr.load_model(checkpoint(pin), device="cpu", dtype=torch.float32, kda_backend="torch").float().eval()
+    return ASRModel.restore_from(checkpoint(pin), map_location="cpu").float().eval()

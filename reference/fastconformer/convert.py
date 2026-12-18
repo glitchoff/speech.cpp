@@ -468,7 +468,6 @@ tags = [i for i, p in enumerate(proto.pieces) if LANGUAGE_TAG.fullmatch(p.piece)
 assert not prompted or {proto.pieces[i].piece[1:-1] for i in tags} >= set(locales)
 add_array("fastconformer.tokenizer.language_tags", tags, GGUFValueType.INT32)
 
-# Haas's prediction network is on the GPU (pins.py).
 sd = {k: v.detach().float().cpu().numpy() for k, v in model.state_dict().items()}
 
 
