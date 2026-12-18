@@ -5,7 +5,7 @@ usage: uv run python convert.py <model> <out dir>
 
 Writes parakeet-tdt_ctc-0.6B-ja-F32.gguf, parakeet-tdt-0.6B-v3-F32.gguf, reazonspeech-nemo-619M-v2-F32.gguf,
 Haas-616M-ja-v1.0-F32.gguf, nemotron-3.5-asr-streaming-0.6B-F32.gguf, KLab-ASR-<size>-v1.0-F32.gguf or the file of a
-fine-tune of one of them, named under GGUF's naming convention, in layout 7: the frontend's window and mel filterbank,
+fine-tune of one of them, named under GGUF's naming convention, in layout 8: the frontend's window and mel filterbank,
 the silence the model hears around its audio, the subsampling, the conformer layers, the prediction network, LSTM layers or Haas's Kimi Delta Attention layers, and
 the joint, or a CTC checkpoint's head, with the SentencePiece pieces the token ids name and which of them stand for
 bytes, the settings of the decoding transcribe() runs (greedy TDT's durations and limit, the beam and length of RNN-T's
@@ -36,12 +36,12 @@ from nemo.collections.asr.parts.preprocessing import features
 from nemo.collections.asr.parts.submodules import multi_head_attention
 from sentencepiece import sentencepiece_model_pb2
 
-from pins import CHUNK_FRAMES, MODELS, STREAMING_MODELS, restore
+from pins import CHUNK_FRAMES, MODELS, STREAMING_MODELS, default_alpha_settings, restore
 
 ARCH = "fastconformer"
 # Each layout this converter has written, with the first release of speech.cpp whose reader takes it; it writes the
 # last.
-RELEASES = {1: "0.7.0", 2: "0.8.0", 3: "0.9.3", 4: "0.9.4", 5: "0.11.4", 6: "0.17.0", 7: "0.18.0"}
+RELEASES = {1: "0.7.0", 2: "0.8.0", 3: "0.9.3", 4: "0.9.4", 5: "0.11.4", 6: "0.17.0", 7: "0.18.0", 8: "0.20.0"}
 LAYOUT = max(RELEASES)
 # The ISO 639 two-letter codes of the languages each checkpoint transcribes, from its model card, which requests give as
 # BCP 47 tags. None of the offline checkpoints takes a language: parakeet-tdt-0.6b-v3 finds the language of the audio
@@ -434,10 +434,7 @@ add_array("fastconformer.tokenizer.punctuation", sorted(decoding.supported_punct
 vocabulary = "haas-asr" if pin.get("environment") == "haas" else "none"
 w.add_string("fastconformer.vocabulary.kind", vocabulary)
 if vocabulary == "haas-asr":
-    import inspect
-
     from haas_asr import boosting
-    from haas_asr.vocabulary import Vocabulary
     from nemo.collections.asr.parts.context_biasing.boosting_graph_batched import BoostingTreeModelConfig
 
     # SentencePiece's encoding of a BPE model: the pieces' scores rank the merges, after the normalizer's precompiled
@@ -459,8 +456,13 @@ if vocabulary == "haas-asr":
     w.add_float32("fastconformer.vocabulary.context_score", float(boosting.CONTEXT_SCORE))
     w.add_float32("fastconformer.vocabulary.depth_scaling", float(boosting.DEPTH_SCALING))
     w.add_float32("fastconformer.vocabulary.unk_score", float(defaults.unk_score))
-    # Vocabulary's boosting strength when none is given.
-    w.add_float32("fastconformer.vocabulary.alpha", float(inspect.signature(Vocabulary).parameters["alpha"].default))
+    # Vocabulary's boosting strength when none is given, default_alpha() of the number of words.
+    alpha = default_alpha_settings()
+    w.add_float32("fastconformer.vocabulary.alpha", alpha["alpha"])
+    w.add_uint32("fastconformer.vocabulary.alpha_words", alpha["alpha_words"])
+    w.add_float32("fastconformer.vocabulary.least_alpha", alpha["least_alpha"])
+    w.add_uint32("fastconformer.vocabulary.least_alpha_words", alpha["least_alpha_words"])
+    w.add_uint32("fastconformer.vocabulary.alpha_decimals", alpha["alpha_decimals"])
     # has_speech(): audio of which no frame of speech_frame samples is speech_rms loud is not boosted.
     w.add_float32("fastconformer.vocabulary.speech_rms", float(boosting.SPEECH_RMS))
     w.add_uint32("fastconformer.vocabulary.speech_frame", int(boosting.SPEECH_FRAME))

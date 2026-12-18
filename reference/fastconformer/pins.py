@@ -1,4 +1,5 @@
-"""The pinned checkpoints every script in this folder runs, and the version of NeMo their environment pins.
+"""The pinned checkpoints every script in this folder runs, the version of NeMo their environment pins, and the
+constants of Haas-ASR's code that its code holds as literals alone.
 
 A checkpoint runs in the environment its pin names: pyproject.toml's here, or haas/pyproject.toml's for Haas, whose
 model classes and Kimi Delta Attention are Haas-ASR's (`uv run --project haas python dump.py ...`).
@@ -7,6 +8,7 @@ model classes and Kimi Delta Attention are Haas-ASR's (`uv run --project haas py
 import hashlib
 import importlib.metadata
 import importlib.util
+import math
 import os
 
 import torch
@@ -136,3 +138,24 @@ def restore(pin):
 
         return haas_asr.load_model(checkpoint(pin), device="cpu", dtype=torch.float32, kda_backend="torch").float().eval()
     return ASRModel.restore_from(checkpoint(pin), map_location="cpu").float().eval()
+
+
+def default_alpha_settings():
+    """The constants of Haas-ASR's default_alpha() (haas_asr/vocabulary.py), the alpha of a vocabulary whose caller gives
+    none, which are literals of the function: the alpha of at most alpha_words words, falling with the logarithm of the
+    words to least_alpha at least_alpha_words and beyond, rounded half up to alpha_decimals decimals. They are asserted to
+    give default_alpha()'s value for every number of words up to 10000, computed as the C++ computes it from them."""
+    from haas_asr.vocabulary import default_alpha
+
+    s = {"alpha": 2.0, "alpha_words": 20, "least_alpha": 1.25, "least_alpha_words": 500, "alpha_decimals": 2}
+
+    def computed(words):
+        if words <= s["alpha_words"]:
+            return s["alpha"]
+        t = math.log(words / s["alpha_words"]) / math.log(s["least_alpha_words"] / s["alpha_words"])
+        raw = max(s["least_alpha"], s["alpha"] - (s["alpha"] - s["least_alpha"]) * min(t, 1.0))
+        scale = 10.0 ** s["alpha_decimals"]
+        return math.floor(raw * scale + 0.5) / scale
+
+    assert all(computed(words) == default_alpha(words) for words in range(10001))
+    return s
