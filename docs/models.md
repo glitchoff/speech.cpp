@@ -26,6 +26,7 @@ first time. `speech models` prints the same list, with what is already fetched.
 | [`parakeet-tdt_ctc-0.6b-ja`](https://huggingface.co/sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF) | recognition | ja | `parakeet-tdt_ctc-0.6B-ja-Q8_0.gguf`, 0.66 GB | F16 Q8_0 Q6_K Q5_K Q4_K | [Parakeet](models/parakeet.md) |
 | [`parakeet-tdt-0.6b-v3`](https://huggingface.co/sakasegawa/parakeet-tdt-0.6b-v3-GGUF) | recognition | 25 European languages | `parakeet-tdt-0.6B-v3-F16.gguf`, 1.26 GB | F16 Q8_0 Q6_K Q5_K Q4_K | [Parakeet](models/parakeet.md) |
 | [`haas-ja-v1.0`](https://huggingface.co/sakasegawa/Haas-ja-v1.0-GGUF) | recognition | ja | `Haas-616M-ja-v1.0-Q8_0.gguf`, 0.66 GB | F16 Q8_0 Q6_K Q5_K Q4_K | [Haas](models/haas.md) |
+| [`haas-ja-v1.5`](https://huggingface.co/sakasegawa/Haas-ja-v1.5-GGUF) | recognition | ja | `Haas-629M-ja-v1.5-Q8_0.gguf`, 0.68 GB | F16 Q8_0 Q6_K Q5_K Q4_K | [Haas](models/haas.md) |
 | [`parakeet-tdt_ctc-0.6b-ja-dialogue`](https://huggingface.co/sakasegawa/parakeet-tdt_ctc-0.6b-ja-dialogue-GGUF) | recognition | ja | `parakeet-tdt_ctc-0.6B-ja-dialogue-Q8_0.gguf`, 0.66 GB | F16 Q8_0 Q6_K Q5_K Q4_K | [Parakeet](models/parakeet.md) |
 | [`haas-ja-v1.0-dialogue`](https://huggingface.co/sakasegawa/Haas-ja-v1.0-dialogue-GGUF) | recognition | ja | `Haas-616M-ja-dialogue-v1.0-Q8_0.gguf`, 0.66 GB | F16 Q8_0 Q6_K Q5_K Q4_K | [Haas](models/haas.md) |
 | [`nemotron-3.5-asr-streaming-0.6b`](https://huggingface.co/sakasegawa/nemotron-3.5-asr-streaming-0.6b-GGUF) | recognition | 28 languages | `nemotron-3.5-asr-streaming-0.6B-Q8_0.gguf`, 0.68 GB | F16 Q8_0 Q6_K Q5_K Q4_K | [Nemotron 3.5 ASR Streaming](models/nemotron-asr-streaming.md) |
@@ -151,7 +152,7 @@ speech.cpp is under the MIT License. The weights are their authors', under these
 | `drama-3` | Fish Audio | Fish Audio Community License 1.0: research and non-commercial use is free, commercial use is allowed below USD 500,000 of yearly revenue, and a speech or voice-cloning service for others needs a separate license. Built with Fish Audio |
 | `reazonspeech-v2` | reazon-research | Apache License 2.0 |
 | `parakeet-tdt_ctc-0.6b-ja`, `parakeet-tdt-0.6b-v3` | NVIDIA | CC-BY-4.0 |
-| `haas-ja-v1.0` | Third Intelligence | Apache License 2.0 |
+| `haas-ja-v1.0`, `haas-ja-v1.5` | Third Intelligence | Apache License 2.0 |
 | `parakeet-tdt_ctc-0.6b-ja-dialogue` | DeNA, from NVIDIA's model | CC-BY-4.0 |
 | `haas-ja-v1.0-dialogue` | DeNA, from Third Intelligence's model | Apache License 2.0 |
 | `nemotron-3.5-asr-streaming-0.6b`, `nemotron-3.5-transcribe`, `nemotron-3-diarization`, `re-use`, `re-use-laughter` | NVIDIA | OpenMDW License Agreement 1.1 |
