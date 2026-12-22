@@ -1,0 +1,82 @@
+name: Build speech.cpp (Windows CUDA)
+
+# Fork-only workflow (pattern copied from glitchoff/shimquant CI):
+# upstream speech.cpp ships Windows Vulkan/CPU, no CUDA. This builds ggml
+# with the CUDA backend for sm_86 (RTX 3050) and packages speech with the
+# CUDA runtime DLLs beside it, so the zip runs without a toolkit install.
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-cuda.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout speech.cpp (fork)
+        uses: actions/checkout@v4
+
+      - name: Install CUDA Toolkit 12.4
+        uses: Jimver/cuda-toolkit@v0.2.35
+        with:
+          cuda-version: "12.4.0"
+
+      - name: Show CUDA / MSVC versions
+        shell: pwsh
+        run: |
+          nvcc --version
+          cmake --version
+
+      - name: Init ggml submodule
+        shell: pwsh
+        run: git submodule update --init --depth 1 ggml
+
+      - name: Configure + build ggml (CUDA, Release)
+        shell: pwsh
+        run: |
+          $opts = @("-A","x64","-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded","-DGGML_CUDA=ON","-DCMAKE_CUDA_ARCHITECTURES=86","-DGGML_NATIVE=OFF","-DGGML_OPENMP=OFF","-DBUILD_SHARED_LIBS=ON","-DGGML_BACKEND_DL=ON","-DGGML_CPU_ALL_VARIANTS=ON","-DGGML_BUILD_TESTS=OFF","-DGGML_BUILD_EXAMPLES=OFF","-DCMAKE_INSTALL_PREFIX=$PWD/ggml-install")
+          cmake -S ggml -B ggml-build @opts
+          if ($LASTEXITCODE -ne 0) { throw "ggml configure failed: $LASTEXITCODE" }
+          cmake --build ggml-build --config Release -j
+          if ($LASTEXITCODE -ne 0) { throw "ggml build failed: $LASTEXITCODE" }
+          cmake --install ggml-build --config Release
+
+      - name: Configure + build speech (Release)
+        shell: pwsh
+        run: |
+          cmake -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DSPEECH_INSTALLED_GGML=ON "-DCMAKE_PREFIX_PATH=$PWD/ggml-install"
+          if ($LASTEXITCODE -ne 0) { throw "speech configure failed: $LASTEXITCODE" }
+          cmake --build build --config Release -j
+          if ($LASTEXITCODE -ne 0) { throw "speech build failed: $LASTEXITCODE" }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $archive = "speech-windows-x64-cuda.zip"
+          New-Item -ItemType Directory package
+          Copy-Item build/Release/speech.exe, build/Release/speech.dll, build/Release/speech.lib, include/speech.h, ggml-install/bin/ggml*.dll package/
+          foreach ($dll in 'cudart64_12.dll','cublas64_12.dll','cublasLt64_12.dll') {
+            if (Test-Path "$env:CUDA_PATH\bin\$dll") { Copy-Item "$env:CUDA_PATH\bin\$dll" package/ }
+          }
+          Compress-Archive -Path package/* -DestinationPath $archive
+          Get-ChildItem package | Select-Object Name, Length
+
+      - name: Smoke test unpacked archive
+        shell: pwsh
+        run: |
+          Expand-Archive speech-windows-x64-cuda.zip unpacked
+          Push-Location unpacked
+          try {
+            & .\speech.exe --version
+            & .\speech.exe devices
+          } finally { Pop-Location }
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: speech-windows-x64-cuda
+          path: speech-windows-x64-cuda.zip
+          if-no-files-found: error
+          retention-days: 90
